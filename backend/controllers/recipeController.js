@@ -150,21 +150,19 @@ export const toggleRecipeVisibility = async (req, res) => {
 };
 
 export const getRecipes = async (req, res) => {
-  const {
-    search,
-    tags,
-    difficulty,
-    prepTime,
-    servings,
-    userRecipes,
-    isPublic,
-  } = req.query;
+  const { search, tags, difficulty, prepTime, servings, userRecipes } =
+    req.query;
   try {
     let query = {};
 
+    // Private recipes are only ever returned to their owner.
     if (userRecipes === "true" && req.user) {
       query.createdBy = req.user._id;
-    } else if (isPublic === "true") {
+    } else if (req.user) {
+      query.$and = [
+        { $or: [{ isPublic: true }, { createdBy: req.user._id }] },
+      ];
+    } else {
       query.isPublic = true;
     }
 
@@ -223,9 +221,11 @@ export const getRecipe = async (req, res) => {
     if (!recipe) {
       return res.status(404).json({ message: "Recipe not found" });
     }
+    // createdBy is populated here, so compare against its _id
     if (
       !recipe.isPublic &&
-      (!req.user || recipe.createdBy.toString() !== req.user._id.toString())
+      (!req.user ||
+        recipe.createdBy._id.toString() !== req.user._id.toString())
     ) {
       return res.status(403).json({ message: "Recipe is private" });
     }
